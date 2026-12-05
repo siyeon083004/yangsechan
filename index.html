@@ -72,20 +72,20 @@ input{min-height:36px;border-radius:8px;border:0;background:#fff;color:#111;padd
 
  <style>
  #bar{display:flex;gap:6px;align-items:center;padding:6px 8px;background:var(--bar)}
- #bar .inp{flex:1;display:flex;align-items:center;background:#fff;border-radius:8px;padding-left:4px}
+ #bar .inp{flex:1;display:flex;align-items:center;background:#fff;border-radius:8px;padding-left:4px;transition:background .15s}#bar .inp.q{background:#dce6ff}#bar .inp.g{background:#fff1b8}
  #bar input{background:transparent}
  #chip{flex:none;font-size:12px;font-weight:700;border-radius:6px;padding:2px 6px;min-height:0;color:#fff;background:var(--blue)}#chip.g{background:var(--note);color:#111}
  #plus{width:38px;padding:0;font-size:22px;line-height:1;background:var(--red);min-height:36px}#plus[aria-expanded=true]{background:#7a1a20}
  #sendBtn{min-height:36px;background:#2c3040;border:1px solid #444a5a}
  </style>
- <form id="bar" autocomplete="off">
-  <div class="inp"><button type="button" id="chip" class="hide"></button><input id="msgIn" maxlength="80" placeholder="채팅"></div>
+ <div id="bar">
+  <div class="inp" id="inpBox"><button type="button" id="chip" class="hide"></button><input id="msgIn" type="text" name="ysc_chat_msg" maxlength="80" placeholder="채팅" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" data-form-type="other" data-lpignore="true"></div>
   <button type="button" id="plus" aria-expanded="false" aria-label="메뉴">+</button>
-  <button type="submit" id="sendBtn">전송</button>
- </form>
+  <button type="button" id="sendBtn">전송</button>
+ </div>
 
  <style>
- #panel{background:var(--panel);padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:2px solid #262a33;max-height:46dvh;overflow-y:auto}
+ #panel{background:var(--panel);padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:2px solid #262a33;height:var(--kb,42dvh);overflow-y:auto;flex:none}
  #pKill{display:block;margin:0 auto 8px;min-height:24px;font-size:11px;padding:0 10px;background:#262a33;color:#ff9b9b}
  .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  .acts button{min-height:40px;font-size:15px;font-weight:700}
@@ -139,6 +139,7 @@ input{min-height:36px;border-radius:8px;border:0;background:#fff;color:#111;padd
 <script>
 {
 const $=s=>document.querySelector(s);
+const keep=e=>e.preventDefault();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BROKER='wss://broker.emqx.io:8084/mqtt',NS='ysc-game-kr/v2/';
 const BANK={
@@ -186,7 +187,7 @@ const roomList=new Map(),log=[],seen=new Set();
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2200)}
 function modal(html){$('#mbox').innerHTML=html;$('#modal').classList.remove('hide')}
-function closeModal(){$('#modal').classList.add('hide')}
+function closeModal(){$('#modal').classList.add('hide');$('#mbox').innerHTML=''}
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
 
 /* ---------- 로비: 공개 방 목록 ---------- */
@@ -197,21 +198,21 @@ function lobbyConnect(){
  L.on('message',(t,b)=>{const id=t.slice((NS+'rooms/').length),s=b.toString();if(!s)roomList.delete(id);else{try{const o=JSON.parse(s);if(o&&typeof o==='object')roomList.set(id,o)}catch(e){}}renderList()});
 }
 function renderList(){
- const now=Date.now(),list=[...roomList].filter(([,o])=>now-(o.ts||0)<45000&&o.n>0).sort((a,b)=>(b[1].ts0||0)-(a[1].ts0||0));
+ const now=Date.now(),list=[...roomList].filter(([,o])=>now-(o.ts||0)<30000&&o.n>0).sort((a,b)=>(b[1].ts0||0)-(a[1].ts0||0));
  $('#rooms').innerHTML=list.length?list.map(([id,o])=>`<button class="room" type="button" data-id="${esc(id)}"><b>${esc(o.t)}${o.lk?'<span class="lock">비번</span>':''}</b><span class="st${o.ph&&o.ph!=='setup'?' on':''}">${o.ph&&o.ph!=='setup'?'게임 중':'대기 중'}</span><small>${Number(o.n)|0}명 · 방장 ${esc(o.h)}</small></button>`).join(''):'<p class="empty">열린 방이 없어요.<br>아래에서 방을 만들어봐요!</p>';
 }
 setInterval(()=>{if(!R)renderList()},8000);
 $('#rooms').onclick=e=>{const b=e.target.closest('.room');if(!b)return;const id=b.dataset.id,o=roomList.get(id);if(!o)return;
  if(!myName())return;
  if(!o.lk){joinRoom(id,{t:o.t,lk:''});return}
- modal(`<h2>비밀번호 방</h2><div class="line"><input id="pwIn" type="password" maxlength="20" placeholder="비밀번호"></div><div class="mb"><button type="button" id="mx">취소</button><button type="button" id="mo" style="background:var(--red)">들어가기</button></div>`);
+ modal(`<h2>비밀번호 방</h2><div class="line"><input id="pwIn" type="text" autocomplete="off" style="-webkit-text-security:disc" maxlength="20" placeholder="비밀번호"></div><div class="mb"><button type="button" id="mx">취소</button><button type="button" id="mo" style="background:var(--red)">들어가기</button></div>`);
  $('#pwIn').focus();$('#mx').onclick=closeModal;
  const go=async()=>{if(await hash(id+':'+$('#pwIn').value)!==o.lk){toast('비밀번호가 틀렸어요');return}closeModal();joinRoom(id,{t:o.t,lk:o.lk})};
  $('#mo').onclick=go;$('#pwIn').onkeydown=e=>{if(e.key==='Enter')go()};
 };
 function myName(){const n=$('#nameIn').value.trim().slice(0,10);if(!n){toast('이름부터 써주세요');$('#nameIn').focus();return ''}ls.set('ysc-name',n);return n}
 $('#mkBtn').onclick=()=>{const n=myName();if(!n)return;
- modal(`<h2>방 만들기</h2><div class="lbl">방 제목</div><div class="line"><input id="tIn" maxlength="20" value="${esc(n)}의 방"></div><div class="lbl">비밀번호 (비우면 공개방)</div><div class="line"><input id="pIn" type="password" maxlength="20" placeholder="선택"></div><div class="mb"><button type="button" id="mx">취소</button><button type="button" id="mo" style="background:var(--red)">만들기</button></div>`);
+ modal(`<h2>방 만들기</h2><div class="lbl">방 제목</div><div class="line"><input id="tIn" maxlength="20" value="${esc(n)}의 방"></div><div class="lbl">비밀번호 (비우면 공개방)</div><div class="line"><input id="pIn" type="text" autocomplete="off" style="-webkit-text-security:disc" maxlength="20" placeholder="선택"></div><div class="mb"><button type="button" id="mx">취소</button><button type="button" id="mo" style="background:var(--red)">만들기</button></div>`);
  $('#mx').onclick=closeModal;
  $('#mo').onclick=async()=>{const id=rid()+rid(),t=$('#tIn').value.trim().slice(0,20)||n+'의 방',pw=$('#pIn').value;closeModal();joinRoom(id,{t,lk:pw?await hash(id+':'+pw):''},true)};
 };
@@ -230,7 +231,7 @@ function makeRoom(code,me){return new Promise((res,rej)=>{
  cli.on('offline',()=>toast('연결이 잠깐 끊겼어요. 다시 붙는 중…'));
  setTimeout(()=>{if(!done){done=true;cli.end(true);rej(new Error('timeout'))}},12000);
  const hb=setInterval(()=>{pub();const now=Date.now();let ch=false;for(const [id,o] of others)if(now-o.at>50000){others.delete(id);ch=true}if(ch)fire()},15000);
- const bye=()=>{try{cli.publish(base+me.id,'',{retain:true,qos:1})}catch(e){}};
+ const bye=()=>{try{if(!others.size)cli.publish(NS+'rooms/'+code,'',{retain:true,qos:1});cli.publish(base+me.id,'',{retain:true,qos:1})}catch(e){}};
  addEventListener('pagehide',bye);
  const api={
   peers:()=>[{peer:me.id,sameTab:true,kind:'viewer',presence:pres},...[...others].map(([id,o])=>({peer:id,sameTab:false,kind:'viewer',presence:o.p}))],
@@ -259,8 +260,11 @@ async function joinRoom(id,m,creating){
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
  schedule();
 }
-$('#leaveBtn').onclick=async()=>{const ps=people();say('sys',`${myPres.n} 님이 나갔어요`);const r=R;R=null;try{await r.leave(ps.length<=1)}catch(e){}
- myPres={};lastG=null;closeModal();openPanel(false);$('#v-room').classList.add('hide');$('#v-lobby').classList.remove('hide');renderList()};
+async function leaveRoom(){if(!R)return;const ps=people();say('sys',`${myPres.n} 님이 나갔어요`);const r=R;R=null;try{await r.leave(ps.length<=1)}catch(e){}
+ myPres={};lastG=null;closeModal();openPanel(false);$('#msgIn').blur();$('#v-room').classList.add('hide');$('#v-lobby').classList.remove('hide');renderList()}
+$('#leaveBtn').onclick=leaveRoom;
+let hidT=0;
+document.addEventListener('visibilitychange',()=>{clearTimeout(hidT);if(document.hidden&&R)hidT=setTimeout(async()=>{if(R&&document.hidden){await leaveRoom();toast('오래 자리를 비워서 방에서 나왔어요')}},180000)});
 
 /* ---------- 상태 ---------- */
 function people(){
@@ -348,7 +352,7 @@ function checkAnswered(){
 }
 /* ---------- 화면 ---------- */
 function openPanel(v){panelOpen=v;$('#panel').classList.toggle('hide',!v);$('#plus').setAttribute('aria-expanded',v);if(v){const L2=$('#log');setTimeout(()=>L2.scrollTop=L2.scrollHeight,30)}}
-function setMode(m){mode=m;const c=$('#chip');c.classList.toggle('hide',m==='c');c.className=m==='g'?'g':'';if(m==='c')c.classList.add('hide');c.textContent=m==='q'?'질문 ✕':'정답 ✕';$('#msgIn').placeholder=m==='q'?'예/아니오로 답할 질문':m==='g'?'내 이마 단어는?':'채팅'}
+function setMode(m){mode=m;$('#inpBox').className='inp'+(m==='c'?'':' '+m);const c=$('#chip');c.classList.toggle('hide',m==='c');c.className=m==='g'?'g':'';if(m==='c')c.classList.add('hide');c.textContent=m==='q'?'질문 ✕':'정답 ✕';$('#msgIn').placeholder=m==='q'?'예/아니오로 답할 질문':m==='g'?'내 이마 단어는?':'채팅'}
 function render(){
  const ps=people(),g=curG(ps),host=ps[0],isHost=!!(host&&host.me),here=new Set(ps.map(p=>p.id)),prOf=id=>(ps.find(x=>x.id===id)||{}).pr||{};
  const ph=g?g.ph:'setup',inGame=!!(g&&g.order&&g.order.includes(myId)),n=g&&g.order?g.order.length:0,idx=inGame?g.order.indexOf(myId):-1;
@@ -409,16 +413,27 @@ function again(){const g=myPres.g||lastG;if(!g)return;setP({g:{...g,ph:'setup',w
 /* ---------- 입력 ---------- */
 $('#nameIn').value=ls.get('ysc-name')||'';
 $('#ov').onclick=()=>{const o=$('#ov');if(o.dataset.min)delete o.dataset.min;else o.dataset.min='1';render()};
-$('#plus').onclick=()=>openPanel(!panelOpen);
+let fullH=innerHeight;
+function kbMeasure(){const vh=window.visualViewport?visualViewport.height:innerHeight,h=Math.min(innerHeight,vh);
+ if(document.activeElement===$('#msgIn')||document.activeElement===$('#giveIn')||document.activeElement===$('#topicIn')){const k=fullH-h;if(k>150&&k<fullH*0.7){document.documentElement.style.setProperty('--kb',k+'px');ls.set('ysc-kb',k)}}
+ else fullH=Math.max(h,innerHeight)}
+addEventListener('resize',kbMeasure);if(window.visualViewport)visualViewport.addEventListener('resize',kbMeasure);
+{const k=+ls.get('ysc-kb');if(k>150)document.documentElement.style.setProperty('--kb',k+'px')}
+$('#plus').addEventListener('pointerdown',keep);
+$('#plus').onclick=()=>{if(panelOpen){openPanel(false);$('#msgIn').focus();return}$('#msgIn').blur();openPanel(true)};
 $('#msgIn').onfocus=()=>openPanel(false);
 $('#chip').onclick=()=>setMode('c');
-$('#bar').onsubmit=e=>{e.preventDefault();const t=$('#msgIn').value.trim();if(!t||!R)return;$('#msgIn').value='';const g=lastG;
+for(const id of ['#sendBtn'])for(const ev of ['pointerdown','mousedown','touchstart'])$(id).addEventListener(ev,keep,{passive:false});
+$('#sendBtn').addEventListener('touchend',e=>{e.preventDefault();sendNow()},{passive:false});
+$('#sendBtn').onclick=()=>sendNow();
+$('#msgIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();setTimeout(sendNow,30)}});
+function sendNow(){const t=$('#msgIn').value.trim();if(!t||!R)return;$('#msgIn').value='';const g=lastG;
  if(mode==='g'&&g&&g.ph==='play'){if(triesG!==g.id){triesG=g.id;tries=0}tries++;
   if(norm(t)===norm(g.words[myId])){setP({st:{g:g.id,s:'ok',at:Date.now(),tries}});say('ok',g.words[myId]);toast('정답!!')}
   else{say('w',t);if(g.order[g.turn]===myId)setP({pass:{g:g.id,t:g.tn}})}
   setMode('c');return}
  if(mode==='q'&&g&&g.ph==='play'){say('q',t);myLastQ={tn:g.tn,ans:new Set()};setMode('c');return}
- say('c',t)};
+ say('c',t)}
 $('#pPlay').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,g=lastG;
  if('ohx'.includes(a)&&a.length===1){say(a,'');return}
  if(a==='q'||a==='g'){setMode(a);$('#msgIn').focus();return}
