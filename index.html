@@ -256,7 +256,7 @@ async function joinRoom(id,m,creating){
  $('#mkBtn').disabled=false;$('#stat').textContent='';
  roomId=id;meta=m;myId=seat.id;myPres={n,j:seat.j,c:seat.c,ts0:creating?Date.now():0};lastG=null;log.length=0;seen.clear();endShown='';autoKey='';lastTurnKey='';annSig='';
  R.presence(myPres);R.onPeers(schedule);R.onChat(onChat);
- $('#v-lobby').classList.add('hide');$('#v-room').classList.remove('hide');setMode('c');
+ $('#v-lobby').classList.add('hide');$('#v-room').classList.remove('hide');setMode('c');armBack();
  sysLocal(creating?`"${m.t}" 방을 만들었어요. + 를 눌러 주제를 고르고 시작해요`:`"${m.t}" 방에 들어왔어요`);
  setTimeout(()=>say('sys',`${n} 님이 들어왔어요`),600);
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
@@ -265,6 +265,15 @@ async function joinRoom(id,m,creating){
 async function leaveRoom(){if(!R)return;const ps=people();say('sys',`${myPres.n} 님이 나갔어요`);const r=R;R=null;try{await r.leave(ps.length<=1)}catch(e){}
  myPres={};lastG=null;closeModal();openPanel(false);$('#msgIn').blur();$('#v-room').classList.add('hide');$('#v-lobby').classList.remove('hide');renderList()}
 $('#leaveBtn').onclick=leaveRoom;
+/* 뒤로가기: 창 닫기 → + 창 닫기 → 나가기 확인 */
+function armBack(){try{history.pushState({ysc:1},'')}catch(e){}}
+function askLeave(){modal(`<h2>방에서 나가시겠습니까?</h2><p style="margin:-4px 0 12px;color:var(--mut);font-size:13px">게임 중에 나가면 이번 판에서 빠지게 돼요</p><div class="mb"><button type="button" id="mx">취소</button><button type="button" id="mo" style="background:var(--red)">나가기</button></div>`);
+ $('#mx').onclick=closeModal;$('#mo').onclick=()=>{closeModal();leaveRoom()}}
+addEventListener('popstate',()=>{if(!R)return;armBack();
+ if(!$('#modal').classList.contains('hide')){closeModal();return}
+ if(panelOpen){openPanel(false);return}
+ askLeave()});
+addEventListener('beforeunload',e=>{if(R){e.preventDefault();e.returnValue=''}});
 let hidT=0;
 document.addEventListener('visibilitychange',()=>{clearTimeout(hidT);if(document.hidden&&R)hidT=setTimeout(async()=>{if(R&&document.hidden){await leaveRoom();toast('오래 자리를 비워서 방에서 나왔어요')}},180000)});
 
